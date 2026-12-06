@@ -16,3 +16,4 @@
 - `middleware.js` がパスワードを聞く。パスワードは Vercel の環境変数 `SITE_PASSWORD` に設定する（リポジトリに書かない）
 
 `data/sokutei.csv` の地点名と数値は動作確認用の例です。
+
