@@ -1,0 +1,211 @@
+<!DOCTYPE html>
+<html lang="ja"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
+<title>水質 測定値の入力</title>
+<link rel="preconnect" href="https://fonts.googleapis.com"><link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link href="https://fonts.googleapis.com/css2?family=Noto+Sans+JP:wght@400;700;900&family=Share+Tech+Mono&display=swap" rel="stylesheet">
+<style>
+/* VOICE: 水質判定レポートの入力側。現場でさっと入れられる、落ち着いた記入票
+   IDEA: 採水地点ごとの野帳。1地点1行で、たまった行がそのままレポートのCSVになる
+   PICTURE: 入力票そのもの（上）と、地点の一覧表（下）
+   COLOUR and TYPE: レポートと同じ深い水色 #0b4f6c、白、警告に煉瓦色 / Noto Sans JP
+   LAYOUT: 見出し→入力票→一覧→CSV→使い方。600px以下で1列 */
+:root{color-scheme:light dark;--bg:light-dark(#ffffff,#0d1a21);--ink:light-dark(#10202a,#e6eef2);--sub:light-dark(#4a5d68,#9fb3bd);--main:light-dark(#0b4f6c,#5fb4d6);--band:light-dark(#0b4f6c,#0a3347);--line:light-dark(#d5dde2,#2a3d47);--warn:light-dark(#c8371e,#ff8a70);--ok:light-dark(#2d7a4f,#7fd1a0);--mid:light-dark(#2f6fb0,#7fb6ea);--cau:light-dark(#b07a10,#f0c060);--panel:light-dark(#f3f6f8,#13252f);--field:light-dark(#fffbea,#182f3b)}
+:root[data-theme=light]{color-scheme:light}:root[data-theme=dark]{color-scheme:dark}
+*{box-sizing:border-box;min-width:0}
+body{margin:0;background:var(--bg);color:var(--ink);font:16px/1.7 "Noto Sans JP",system-ui,sans-serif;overflow-x:clip}
+.band{padding:clamp(24px,4vw,48px) max(5vw,16px)}
+.wrap{max-width:1000px;margin:0 auto}
+header.band{background:var(--band);color:#fff;padding-bottom:clamp(20px,3vw,32px)}
+header h1{font-size:clamp(26px,5vw,40px);line-height:1.2;margin:0 0 8px;font-weight:900;text-wrap:balance}
+header p{margin:0;opacity:.9;font-size:15px;max-width:46em}
+header a{color:#fff}
+h2{font-size:22px;line-height:1.3;margin:0 0 6px;text-wrap:balance}
+.lead{color:var(--sub);margin:0 0 16px;font-size:15px}
+.alt{background:var(--panel)}
+.meta{display:grid;grid-template-columns:minmax(0,1fr) minmax(0,2fr);gap:12px;margin-bottom:14px}
+label.f{display:block;font-size:13px;color:var(--sub);font-weight:700;margin-bottom:2px}
+.form{display:grid;grid-template-columns:repeat(auto-fill,minmax(210px,1fr));gap:14px}
+.meter{--c:#888;background:light-dark(#ffffff,#16262f);border:1px solid var(--line);border-radius:22px 22px 12px 12px;overflow:hidden;box-shadow:0 2px 0 light-dark(#d5dde2,#071116)}
+.meter .cap{background:var(--c);color:#fff;padding:8px 14px 6px;display:flex;align-items:baseline;justify-content:space-between;gap:8px}
+.meter .sym{font-size:26px;font-weight:900;line-height:1;letter-spacing:.01em}
+.meter .sym sup,.meter .sym sub{font-size:.55em;line-height:0}
+.meter .model{font-size:12px;opacity:.95;white-space:nowrap;letter-spacing:.03em}.meter .model sub,.meter .model sup{font-size:.7em;line-height:0}
+.meter .bd{padding:10px 12px 12px}
+.meter .nm{font-size:13px;color:var(--sub);font-weight:700;display:block;margin-bottom:6px}
+.lcd{display:flex;align-items:center;gap:6px;background:light-dark(#c9d6c1,#24322a);border:2px solid light-dark(#8fa287,#3f5546);border-radius:8px;padding:4px 8px;box-shadow:inset 0 2px 4px rgba(0,0,0,.15)}
+.lcd input{background:transparent;border:0;min-height:44px;padding:0;font:28px/1 "Share Tech Mono",ui-monospace,monospace;color:light-dark(#1c2a1c,#cfe8cf);text-align:right;flex:1;width:100%}
+.lcd input::placeholder{color:light-dark(#9aaa93,#4b6352)}
+.lcd input:focus{outline:none}.lcd:focus-within{outline:3px solid var(--c);outline-offset:2px}
+.lcd .ut{font:15px "Share Tech Mono",ui-monospace,monospace;color:light-dark(#2f3f2f,#a9c8a9);white-space:nowrap}
+.lcd select{font:14px "Share Tech Mono",ui-monospace,monospace;min-height:34px;padding:0 2px;background:transparent;border:1px solid light-dark(#8fa287,#3f5546);color:light-dark(#2f3f2f,#a9c8a9)}
+.mrow{display:flex;justify-content:space-between;align-items:center;gap:8px;margin-top:8px;min-height:28px}
+.lo{min-height:30px;padding:0 10px;font-size:13px;border-radius:99px;border-color:var(--c);color:var(--c)}
+.lamp{display:inline-flex;align-items:center;gap:6px;font-size:14px;font-weight:700}
+.lamp::before{content:"";width:12px;height:12px;border-radius:50%;background:var(--lc,transparent);box-shadow:0 0 0 2px light-dark(#d5dde2,#2a3d47),0 0 8px var(--lc,transparent)}
+.lamp:empty::before{display:none}
+.tf{display:flex;align-items:center;justify-content:flex-end;gap:6px;font-size:13px;color:var(--sub);margin-top:6px}.tf input{width:76px;min-height:36px;font-size:15px;padding:2px 8px}.tf[hidden]{display:none}
+.hsym{display:inline-block;color:#fff;background:var(--c);border-radius:4px;padding:0 6px;font-weight:900;font-size:13px}
+.cell{background:var(--bg);border:1px solid var(--line);border-radius:6px;padding:10px 12px}
+.cell .nm{font-weight:700;font-size:15px;display:block}
+.cell .nt{font-size:13px;color:var(--sub);line-height:1.4;margin:0 0 6px}
+.in{display:flex;gap:8px;align-items:center}
+input,select{font:inherit;font-size:17px;min-height:44px;padding:6px 10px;border:1.5px solid var(--line);border-radius:6px;background:var(--field);color:var(--ink);width:100%}
+input[type=number]{text-align:right;font-variant-numeric:tabular-nums}
+select{width:auto;font-size:15px;background:var(--bg)}
+.u{font-size:14px;color:var(--sub);white-space:nowrap}
+.j{font-size:13px;font-weight:700;min-height:1.4em;margin-top:4px}
+input:focus,select:focus,button:focus-visible,textarea:focus{outline:3px solid var(--main);outline-offset:2px}
+.btns{display:flex;flex-wrap:wrap;gap:10px;margin-top:16px;align-items:center}
+button{font:inherit;font-weight:700;min-height:44px;padding:0 18px;border-radius:6px;border:1.5px solid var(--main);background:transparent;color:var(--main);cursor:pointer}
+button.main{background:var(--main);color:light-dark(#fff,#0d1a21)}
+button.sm{min-height:36px;padding:0 10px;font-size:13px}
+button:disabled{opacity:.5;cursor:default}
+.msg{font-size:14px;color:var(--ok);min-height:1.5em;margin:8px 0 0}
+.state{font-size:13px;color:var(--sub);margin:0 0 12px}
+.editing{border:2px solid var(--cau);border-radius:6px;padding:4px 10px;font-size:14px;font-weight:700;color:var(--cau)}
+table{width:100%;border-collapse:collapse;font-size:15px}
+th,td{padding:9px 8px;border-bottom:1px solid var(--line);text-align:left;vertical-align:top}
+th{font-size:13px;color:var(--sub);font-weight:700;border-bottom:2px solid var(--ink);line-height:1.3}
+td.n{text-align:right;white-space:nowrap;font-variant-numeric:tabular-nums}
+td.v0{color:var(--warn);font-weight:900}td.v1{color:var(--cau);font-weight:700}
+.tag{display:inline-block;font-size:13px;font-weight:700;padding:1px 8px;border-radius:3px;white-space:nowrap;color:#fff}
+.c3{background:var(--ok)}.c2{background:var(--mid)}.c1{background:var(--cau)}.c0{background:var(--warn)}
+.empty{color:var(--sub)}
+textarea{width:100%;min-height:150px;font:13px/1.5 ui-monospace,Menlo,monospace;padding:10px;border:1.5px solid var(--line);border-radius:6px;background:var(--bg);color:var(--ink)}
+ol.q{padding-left:1.3em;margin:0}ol.q li{margin-bottom:10px}
+footer{font-size:13px;color:var(--sub)}
+.scroll{overflow-x:auto}
+@media(max-width:600px){.meta{grid-template-columns:1fr}}
+</style></head><body>
+
+<header class="band"><div class="wrap">
+<h1>測定値の入力：1地点ずつ追加していきます</h1>
+<p>ここで入れた測定値が、<a href="index.html">水質判定レポート β版</a>の元データになります。色と記号は手元のメーター（pH・COND・NO₃⁻・ORP）に合わせています。測った項目だけでOK、メーターが「Lo」のときは Lo ボタン。ppm は mg/L と同じです。COND の ppm 表示は TDS 係数（初期値 0.5）で電気伝導率 mS/cm に換算して判定・保存します。</p>
+</div></header>
+
+<section class="band"><div class="wrap">
+<p class="state" id="dbstate" aria-live="polite">共有データにつないでいます…</p>
+<form id="f" autocomplete="off">
+<div class="meta">
+<div><label class="f" for="m_date">測定日</label><input type="date" id="m_date" required></div>
+<div><label class="f" for="m_place">採水場所</label><input type="text" id="m_place" required placeholder="例：川の上流（橋の下）" maxlength="60"></div>
+</div>
+<div class="form" id="form"></div>
+<div class="btns">
+<button class="main" type="submit" id="add">この地点を追加</button>
+<button type="button" id="reset">入力を消す</button>
+<span class="editing" id="editing" hidden></span>
+</div>
+<p class="msg" id="msg" aria-live="polite"></p>
+</form>
+</div></section>
+
+<section class="band alt"><div class="wrap">
+<h2 id="h_list">入力した地点</h2>
+<p class="lead">赤字は要注意、黄字はやや注意の値。「直す」で入力票に戻して修正できます。</p>
+<div class="scroll"><table><thead><tr><th>測定日</th><th>採水場所</th><th style="text-align:right"><span class="hsym" style="--c:#0b56b3">pH</span></th><th style="text-align:right"><span class="hsym" style="--c:#d81e4f">COND</span><br>mS/cm</th><th style="text-align:right"><span class="hsym" style="--c:#6fb53a">NO₃⁻</span><br>ppm</th><th style="text-align:right"><span class="hsym" style="--c:#8740b8">ORP</span><br>mV</th><th style="text-align:right"><span class="hsym" style="--c:#5b7690">Ca²⁺</span><br>ppm</th><th style="text-align:right"><span class="hsym" style="--c:#c99a00">Na⁺</span><br>ppm</th><th style="text-align:right"><span class="hsym" style="--c:#d0702a">K⁺</span><br>ppm</th><th>判定</th><th></th></tr></thead><tbody id="list"></tbody></table></div>
+</div></section>
+
+<section class="band"><div class="wrap">
+<h2>レポート用のCSV</h2>
+<p class="lead">一覧がそのままこの形になります。Pythonの判定プログラム（suishitsu_report.py）にそのまま渡せます。</p>
+<textarea id="csv" readonly aria-label="レポート用CSV"></textarea>
+<div class="btns"><button type="button" id="copy">CSVをコピー</button></div>
+</div></section>
+
+<footer class="band alt"><div class="wrap">
+<h2 style="font-size:18px;color:var(--ink)">レポートに反映するまで</h2>
+<ol class="q">
+<li>このページで地点を追加する（だれが入れても同じ一覧に入ります）。</li>
+<li>CSVを data/sokutei.csv に貼り、GitHub に反映する（Claude に頼んでもOK）。Vercel が run.py と build_site.py を実行し、レポートが作り直されます。</li>
+<li>自分のPCで作る場合は、上のCSVを sokutei.csv に貼り、<code>python3 suishitsu_report.py sokutei.csv &gt; index.html</code>。</li>
+</ol>
+<p style="margin-top:12px">判定のめやすは水質判定ツール・判定表シートと同じです。入力はこのページを開ける人で共有されます（共有につながらないときはこのブラウザにだけ保存）。</p>
+</div></footer>
+
+<script>{
+const $=id=>document.getElementById(id);
+const esc=s=>String(s).replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
+const L=['要注意','やや注意','普通','良好'];
+const items=[
+ {id:'ph',sym:'pH',model:'pH METER',c:'#0b56b3',show:'pH',name:'pH',unit:'',col:'pH',d:1,judge:v=>v>=6.5&&v<=8.5?3:v>=5.8&&v<=8.6?2:0},
+ {id:'ec',sym:'COND',model:'COND METER',c:'#d81e4f',show:'COND',name:'電気伝導率（EC）',unit:'ec',col:'EC(mS/cm)',d:3,judge:v=>v<=0.2?3:v<=0.4?2:v<=1?1:0},
+ {id:'no3',sym:'NO<sub>3</sub><sup>−</sup>',model:'NO<sub>3</sub><sup>−</sup> METER',c:'#6fb53a',show:'ppm',lo:1,name:'硝酸イオン',unit:'mg/L',col:'NO3(mg/L)',d:1,judge:v=>v<=10?3:v<=20?2:v<44?1:0},
+ {id:'orp',sym:'ORP',model:'ORP METER',c:'#8740b8',show:'mV',name:'ORP（酸化還元電位）',unit:'mV',col:'ORP(mV)',d:0,judge:v=>v>=300?3:v>=100?2:v>=0?1:0},
+ {id:'ca',sym:'Ca<sup>2+</sup>',model:'Ca<sup>2+</sup> METER',c:'#5b7690',show:'ppm',lo:1,name:'カルシウム',unit:'mg/L',col:'Ca(mg/L)',d:1},
+ {id:'na',sym:'Na<sup>+</sup>',model:'Na<sup>+</sup> METER',c:'#c99a00',show:'ppm',lo:1,name:'ナトリウム',unit:'mg/L',col:'Na(mg/L)',d:1,judge:v=>v<=20?3:v<=50?2:v<=200?1:0},
+ {id:'k',sym:'K<sup>+</sup>',model:'K<sup>+</sup> METER',c:'#d0702a',show:'ppm',lo:1,name:'カリウム',unit:'mg/L',col:'K(mg/L)',d:1,judge:v=>v<=3?3:v<=10?2:v<=20?1:0}
+];
+const today=()=>{const d=new Date();return d.getFullYear()+'-'+String(d.getMonth()+1).padStart(2,'0')+'-'+String(d.getDate()).padStart(2,'0')};
+const load=(k,d)=>{try{return JSON.parse(localStorage.getItem(k))??d}catch(e){return d}};
+const keep=(k,v)=>{try{localStorage.setItem(k,JSON.stringify(v))}catch(e){}};
+
+$('form').innerHTML=items.map(it=>`<div class="meter" style="--c:${it.c}"><div class="cap"><span class="sym">${it.sym}</span><span class="model">${it.model}</span></div><div class="bd"><label class="nm" for="i_${it.id}">${it.name}</label><div class="lcd"><input type="number" inputmode="decimal" step="any" id="i_${it.id}" placeholder="- - -">${it.unit==='ec'?'<select id="ecu" aria-label="CONDの表示単位"><option value="ppm">ppm</option><option value="ms">mS/cm</option><option value="us">µS/cm</option></select>':`<span class="ut">${it.show}</span>`}</div>${it.unit==='ec'?'<label class="tf" id="tdsw">TDS係数 <input type="number" step="0.01" min="0.4" max="1" id="tdsf" value="0.5" aria-label="TDS係数"></label>':''}<div class="mrow"><span class="lamp" id="j_${it.id}"></span>${it.lo?`<button type="button" class="lo" data-lo="${it.id}" aria-label="${it.name}にLo（0）を入れる">Lo</button>`:''}</div></div></div>`).join('');
+let draft=load('waterq_input_draft',{});
+const fillForm=o=>{$('m_date').value=o.date||today();$('m_place').value=o.place||'';$('ecu').value=o.ecu||'ppm';$('tdsf').value=o.tdsf||'0.5';$('tdsw').hidden=$('ecu').value!=='ppm';for(const it of items){const v=o[it.id];$('i_'+it.id).value=v===null||v===undefined?'':v}};
+fillForm(draft);
+
+const tdsF=()=>{const f=Number($('tdsf').value);return f>=0.2&&f<=1.5?f:0.5};
+const toMs=v=>{const u=$('ecu').value;return u==='us'?+(v/1000).toFixed(4):u==='ppm'?+(v/tdsF()/1000).toFixed(4):v};
+function readForm(){const o={date:$('m_date').value,place:$('m_place').value.trim()};
+ for(const it of items){const r=$('i_'+it.id).value.trim();let v=r===''?null:Number(r);if(v!==null&&!isFinite(v))v=null;if(it.id==='ec'&&v!==null)v=toMs(v);o[it.id]=v}return o}
+function judge(o){const sc=[];let bad=0;for(const it of items){if(!it.judge||o[it.id]===null||o[it.id]===undefined)continue;const s=it.judge(o[it.id]);sc.push(s);if(!s)bad++}
+ if(!sc.length)return{lv:-1,t:'未測定'};const a=sc.reduce((x,y)=>x+y,0)/sc.length;
+ return bad?{lv:0,t:'要注意',a}:a>=2.5?{lv:3,t:'良好',a}:a>=1.8?{lv:2,t:'普通',a}:{lv:1,t:'やや汚れの傾向',a}}
+function live(){const o=readForm();for(const it of items){const v=o[it.id],el=$('j_'+it.id);
+  if(v===null){el.textContent='';continue}
+  if(!it.judge){el.textContent='点数なし';el.style.color='var(--sub)';el.style.setProperty('--lc','var(--line)');continue}
+  const s=it.judge(v),cv=`var(--${['warn','cau','mid','ok'][s]})`;el.textContent=L[s]+(it.id==='ec'&&$('ecu').value!=='ms'?`（${v} mS/cm）`:'');el.style.color=cv;el.style.setProperty('--lc',cv)}
+ $('tdsw').hidden=$('ecu').value!=='ppm';draft={...o,ecu:$('ecu').value,tdsf:$('tdsf').value};for(const it of items)draft[it.id]=$('i_'+it.id).value;keep('waterq_input_draft',draft)}
+$('form').addEventListener('click',e=>{const b=e.target.closest('[data-lo]');if(!b)return;$('i_'+b.dataset.lo).value='0';live()});
+$('f').addEventListener('input',live);$('f').addEventListener('change',live);live();
+
+let db=null,rows=[],local=load('waterq_input_local',[]),editId=null,busy=false;
+if(!Array.isArray(local))local=[];
+const all=()=>db?rows:local;
+const say=t=>{$('msg').textContent=t;clearTimeout(say.t);say.t=setTimeout(()=>$('msg').textContent='',4000)};
+const fmt=(v,d)=>v===null||v===undefined?'':Number(v).toFixed(d);
+const sorted=()=>[...all()].sort((a,b)=>(a.date||'').localeCompare(b.date||'')||(a.at||0)-(b.at||0));
+
+function render(){
+ const R=sorted();
+ $('h_list').textContent=R.length?`入力した地点：${R.length}件`:'入力した地点';
+ $('list').innerHTML=R.length?R.map(r=>{const j=judge(r);return`<tr><td style="white-space:nowrap">${esc((r.date||'').replace(/-/g,'/'))}</td><td>${esc(r.place||'')}</td>${items.map(it=>{const v=r[it.id];if(v===null||v===undefined)return'<td class="n">—</td>';const s=it.judge?it.judge(v):3;return`<td class="n${s<=1?' v'+s:''}">${esc(fmt(v,it.d))}</td>`}).join('')}<td>${j.lv>=0?`<span class="tag c${j.lv}">${j.t}</span>`:''}</td><td style="white-space:nowrap"><button class="sm" type="button" data-edit="${esc(r._id)}">直す</button> <button class="sm" type="button" data-del="${esc(r._id)}">削除</button></td></tr>`}).join(''):'<tr><td colspan="11" class="empty">まだ地点がありません。上の入力票から追加してください。</td></tr>';
+ const head='測定日,採水場所,'+items.map(i=>i.col).join(',');
+ const q=s=>/[",\n]/.test(s)?'"'+s.replace(/"/g,'""')+'"':s;
+ $('csv').value=[head,...R.map(r=>[r.date||'',q(r.place||''),...items.map(it=>r[it.id]===null||r[it.id]===undefined?'':String(r[it.id]))].join(','))].join('\n');
+}
+function setEdit(id){editId=id;$('editing').hidden=!id;$('editing').textContent=id?'修正中：「この地点を追加」で上書きします':'';$('add').textContent=id?'修正を保存':'この地点を追加'}
+
+$('f').addEventListener('submit',async e=>{e.preventDefault();if(busy)return;
+ const o=readForm();if(!o.place){say('採水場所を入れてください。');$('m_place').focus();return}
+ if(!items.some(it=>o[it.id]!==null)){say('測定値を1つ以上入れてください。');return}
+ const doc={date:o.date,place:o.place,at:Date.now()};for(const it of items)doc[it.id]=o[it.id];
+ busy=true;$('add').disabled=true;
+ try{
+  if(db){if(editId){const old=rows.find(r=>r._id===editId);doc.at=old?.at||doc.at;await db.collection('points').doc(editId).set(doc)}else await db.collection('points').add(doc)}
+  else{if(editId){const i=local.findIndex(r=>r._id===editId);if(i>=0)local[i]={...doc,_id:editId,at:local[i].at}}else local.push({...doc,_id:'l'+Date.now()});keep('waterq_input_local',local);render()}
+  say(editId?'修正しました。':`「${o.place}」を追加しました。`);
+  const keepDate=o.date;fillForm({date:keepDate,ecu:$('ecu').value,tdsf:$('tdsf').value});setEdit(null);live();$('m_place').focus();
+ }catch(err){say(err?.code==='invalid_argument'?'この共有設定では書き込めません（閲覧のみの権限です）。':err?.code==='quota_exceeded'?'データがいっぱいです。古い地点を削除してください。':'保存できませんでした。もう一度押してください。')}
+ busy=false;$('add').disabled=false});
+$('reset').addEventListener('click',()=>{fillForm({date:$('m_date').value,ecu:$('ecu').value,tdsf:$('tdsf').value});setEdit(null);live()});
+$('list').addEventListener('click',async e=>{const ed=e.target.closest('[data-edit]'),dl=e.target.closest('[data-del]');
+ if(ed){const r=all().find(x=>x._id===ed.dataset.edit);if(!r)return;fillForm({...r,ecu:'ms',tdsf:$('tdsf').value});setEdit(r._id);live();window.scrollTo({top:0,behavior:'smooth'});return}
+ if(dl){const r=all().find(x=>x._id===dl.dataset.del);if(!r)return;
+  if(dl.dataset.sure!=='1'){dl.dataset.sure='1';dl.textContent='本当に削除';setTimeout(()=>{dl.dataset.sure='';dl.textContent='削除'},3000);return}
+  try{if(db)await db.collection('points').doc(r._id).delete();else{local=local.filter(x=>x._id!==r._id);keep('waterq_input_local',local);render()}if(editId===r._id)setEdit(null);say('削除しました。')}catch(err){say('削除できませんでした。')}}});
+$('copy').addEventListener('click',async()=>{try{await navigator.clipboard.writeText($('csv').value);say('CSVをコピーしました。')}catch(e){$('csv').select();say('コピーできませんでした。選択した文字をコピーしてください。')}});
+render();
+
+(async()=>{const st=$('dbstate');
+ try{db=await window.claude?.use?.('db')??null}catch(e){db=null}
+ if(!db){st.textContent='このブラウザにだけ保存します。たまったら下の「CSVをコピー」で data/sokutei.csv に反映してください。';return}
+ const timer=setTimeout(()=>{st.textContent='共有データをまだ読み込めていません。通信状態を確かめてください。'},10000);
+ db.collection('points').limit(1000).onSnapshot(snap=>{
+  if(!snap.metadata.fromCache){clearTimeout(timer);st.textContent='共有データに保存中：このページを開ける人全員が同じ一覧に入力できます。'}
+  rows=snap.docs.map(d=>({...d.data(),_id:d.id}));render()},
+  err=>{clearTimeout(timer);db=null;st.textContent='共有データを読み込めませんでした。このブラウザにだけ保存します。';render()});
+})();
+}</script>
+</body></html>

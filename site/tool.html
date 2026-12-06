@@ -1,0 +1,254 @@
+<!DOCTYPE html>
+<html lang="ja"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
+<title>水質判定ツール</title>
+<link rel="preconnect" href="https://fonts.googleapis.com"><link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link href="https://fonts.googleapis.com/css2?family=Noto+Sans+JP:wght@400;700;900&display=swap" rel="stylesheet">
+<style>
+/* VOICE: 水道ビジョン試算と同じ、結論先行の落ち着いた報告書。判定ははっきり
+   IDEA: 水質検査の成績書。入力すると見出しの結論・数字・表がその場で書き換わる
+   PICTURE: 項目別の点数バー（良好3点〜要注意0点）
+   COLOUR and TYPE: 深い水色 #0b4f6c が主、白、警告に煉瓦色 #c8371e / Noto Sans JP
+   LAYOUT: 結論→入力票→点数バー→判定表→換算値→次の一手→注意 */
+:root{color-scheme:light dark;--bg:light-dark(#ffffff,#0d1a21);--ink:light-dark(#10202a,#e6eef2);--sub:light-dark(#4a5d68,#9fb3bd);--main:light-dark(#0b4f6c,#5fb4d6);--band:light-dark(#0b4f6c,#0a3347);--line:light-dark(#d5dde2,#2a3d47);--warn:light-dark(#c8371e,#ff8a70);--ok:light-dark(#2d7a4f,#7fd1a0);--mid:light-dark(#2f6fb0,#7fb6ea);--cau:light-dark(#b07a10,#f0c060);--panel:light-dark(#f3f6f8,#13252f);--field:light-dark(#fffbea,#182f3b)}
+:root[data-theme=light]{color-scheme:light}:root[data-theme=dark]{color-scheme:dark}
+*{box-sizing:border-box;min-width:0}
+body{margin:0;background:var(--bg);color:var(--ink);font:16px/1.7 "Noto Sans JP",system-ui,sans-serif;overflow-x:clip}
+.band{padding:clamp(24px,4vw,56px) max(5vw,16px)}
+.wrap{max-width:1000px;margin:0 auto}
+header.band{background:var(--band);color:#fff}
+header .eyebrow{margin:0 0 6px;font-size:14px;opacity:.85}
+header h1{font-size:clamp(26px,5vw,40px);line-height:1.2;margin:0 0 12px;font-weight:900;text-wrap:balance}
+header p{margin:0;opacity:.9;font-size:15px;max-width:46em}
+h2{font-size:22px;line-height:1.3;margin:0 0 6px;text-wrap:balance}
+.lead{color:var(--sub);margin:0 0 18px;font-size:15px}
+.kpis{display:grid;grid-template-columns:repeat(auto-fit,minmax(180px,1fr));gap:14px;margin-top:22px}
+.kpi{background:rgba(255,255,255,.1);padding:14px 16px;border-radius:6px}
+.kpi b{display:block;font-size:30px;line-height:1.1;font-weight:900;font-variant-numeric:tabular-nums}
+.kpi span{font-size:14px;opacity:.9}
+.alt{background:var(--panel)}
+/* 入力票 */
+.meta{display:grid;grid-template-columns:repeat(auto-fit,minmax(200px,1fr));gap:12px;margin-bottom:16px}
+label.f{display:block;font-size:13px;color:var(--sub);font-weight:700}
+.form{display:grid;grid-template-columns:repeat(auto-fit,minmax(230px,1fr));gap:14px}
+.cell{background:var(--bg);border:1px solid var(--line);border-radius:6px;padding:12px 14px}
+.cell .nm{font-weight:700;font-size:15px}
+.cell .nt{font-size:13px;color:var(--sub);line-height:1.45;margin:2px 0 8px}
+.in{display:flex;gap:8px;align-items:center}
+input,select{font:inherit;font-size:17px;min-height:44px;padding:6px 10px;border:1.5px solid var(--line);border-radius:6px;background:var(--field);color:var(--ink);width:100%}
+input[type=number]{text-align:right;font-variant-numeric:tabular-nums}
+select{width:auto;font-size:15px;background:var(--bg)}
+.u{font-size:14px;color:var(--sub);white-space:nowrap}
+input:focus,select:focus,button:focus-visible{outline:3px solid var(--main);outline-offset:2px}
+.btns{display:flex;flex-wrap:wrap;gap:10px;margin-top:18px}
+button{font:inherit;font-weight:700;min-height:44px;padding:0 18px;border-radius:6px;border:1.5px solid var(--main);background:transparent;color:var(--main);cursor:pointer}
+button.main{background:var(--main);color:light-dark(#fff,#0d1a21)}
+button.sm{min-height:36px;padding:0 10px;font-size:13px}
+.msg{font-size:14px;color:var(--ok);min-height:1.5em;margin:8px 0 0}
+/* バー */
+.bars{display:grid;gap:14px;margin:10px 0 6px}
+.bar .lab{display:flex;justify-content:space-between;gap:8px;font-size:15px;margin-bottom:4px}
+.bar .lab b{white-space:nowrap}
+.track{height:26px;background:var(--panel);border-radius:4px;overflow:hidden;position:relative}
+.track i{position:absolute;top:0;bottom:0;width:1px;background:var(--line)}
+.fill{height:100%;border-radius:4px;transition:width .4s}
+.c3{background:var(--ok)}.c2{background:var(--mid)}.c1{background:var(--cau)}.c0{background:var(--warn)}
+.note{font-size:13px;color:var(--sub);margin-top:8px}
+.empty{color:var(--sub);padding:14px 0;margin:0}
+/* 表 */
+table{width:100%;border-collapse:collapse;font-size:15px}
+th,td{padding:9px 8px;border-bottom:1px solid var(--line);text-align:left;vertical-align:top}
+th{font-size:13px;color:var(--sub);font-weight:700;border-bottom:2px solid var(--ink)}
+td.n{text-align:right;white-space:nowrap;font-variant-numeric:tabular-nums}
+.tag{display:inline-block;font-size:13px;font-weight:700;padding:1px 8px;border-radius:3px;white-space:nowrap;color:#fff}
+.tag.g{background:var(--sub)}
+.hl td{background:light-dark(#fdf0ec,#2a1a16)}
+ol.q{padding-left:1.3em;margin:0}ol.q li{margin-bottom:12px}ol.q b{color:var(--main)}
+footer{font-size:13px;color:var(--sub)}
+footer p{margin:0 0 8px}
+pre,.scroll{overflow-x:auto}
+@media(max-width:600px){table{font-size:13px}.stack thead{display:none}.stack tr{display:grid;padding-block:10px;border-bottom:1px solid var(--line)}.stack td{display:flow-root;border:0;padding:3px 0;padding-inline-start:7em;text-align:start}.stack td::before{content:attr(data-l);float:inline-start;width:6.5em;margin-inline-start:-7em;white-space:normal;color:var(--sub);font-size:12px}.stack td:empty{display:none}}
+@media (prefers-reduced-motion:reduce){.fill{transition:none}}
+</style><script>new MutationObserver(()=>{for(const c of document.querySelectorAll('.stack td:not([data-l])')){let i=0,p=c;while(p=p.previousElementSibling)i+=p.colSpan;c.dataset.l=c.closest('table').rows[0].cells[i]?.textContent||''}}).observe(document,{childList:true,subtree:true})</script></head><body>
+
+<header class="band"><div class="wrap">
+<p class="eyebrow" id="where">ホリバ LAQUAtwin（イオンメーター）の測定値による水質判定</p>
+<h1 id="title">測定値を入れると、ここに結論が出ます</h1>
+<p id="sum">下の入力票に、測った項目だけ入力してください。入力した数値はこのブラウザに残ります。</p>
+<div class="kpis">
+<div class="kpi"><b id="k1">—</b><span>平均点（3点満点）</span></div>
+<div class="kpi"><b id="k2">0項目</b><span>判定した項目</span></div>
+<div class="kpi"><b id="k3">0件</b><span>要注意の項目</span></div>
+</div>
+</div></header>
+
+<section class="band alt"><div class="wrap">
+<h2>入力票：測った項目だけでOK</h2>
+<p class="lead">「Lo」表示は 0 を入力。ECは表示どおりの単位を選んでください（ppm表示は TDS係数0.5 で換算）。</p>
+<div class="meta">
+<div><label class="f" for="m_date">測定日</label><input type="date" id="m_date"></div>
+<div><label class="f" for="m_place">採水場所</label><input type="text" id="m_place" placeholder="例：自宅の蛇口、〇〇川の橋の下"></div>
+</div>
+<div class="form" id="form"></div>
+<div class="btns">
+<button class="main" type="button" id="save">この結果を記録に残す</button>
+<button type="button" id="sample">例の数値を入れる</button>
+<button type="button" id="clear">入力を消す</button>
+</div>
+<p class="msg" id="msg" aria-live="polite"></p>
+</div></section>
+
+<section class="band"><div class="wrap">
+<h2 id="h_bars">項目別の点数</h2>
+<p class="lead">良好3点・普通2点・やや注意1点・要注意0点。1つでも要注意があれば総合も要注意です。</p>
+<div class="bars" id="bars"></div>
+</div></section>
+
+<section class="band alt"><div class="wrap">
+<h2>判定表</h2>
+<p class="lead">区切りの値は水道水質基準などをもとにした目安です。</p>
+<table class="stack"><thead><tr><th>項目</th><th>測定値</th><th>判定</th><th>判定のめやす</th></tr></thead><tbody id="tbl"></tbody></table>
+<h2 style="margin-top:28px">換算値（自動計算）</h2>
+<table class="stack"><thead><tr><th>項目</th><th>値</th><th>判定</th><th>計算方法</th></tr></thead><tbody id="calc"></tbody></table>
+</div></section>
+
+<section class="band"><div class="wrap">
+<h2>次の一手</h2>
+<p class="lead">今回の結果から、確かめておきたいこと。</p>
+<ol class="q" id="next"></ol>
+</div></section>
+
+<section class="band alt"><div class="wrap">
+<h2>測定の記録</h2>
+<p class="lead" id="loglead">「記録に残す」を押した結果がここに並びます。</p>
+<p class="note" id="dbstate" aria-live="polite">共有の記録につないでいます…</p>
+<div class="scroll"><table><thead><tr><th>測定日</th><th>場所</th><th>記録した人</th><th>総合判定</th><th style="text-align:right">平均点</th><th style="text-align:right">pH</th><th style="text-align:right">EC mS/cm</th><th style="text-align:right">NO₃⁻</th><th style="text-align:right">ORP</th><th></th><th></th></tr></thead><tbody id="log"></tbody></table></div>
+<div class="btns"><button type="button" id="move" hidden>このブラウザだけの記録を共有に移す</button><button type="button" id="copy">記録をコピー（表計算に貼れる形）</button></div>
+</div></section>
+
+<footer class="band"><div class="wrap">
+<p><b>共有について</b>：記録はこのページを開ける人全員で共有されます。入力中の数値は各ブラウザに残るだけで、「記録に残す」を押すまで共有されません。</p>
+<p><b>判定のしくみ</b>：判定表シート「水質判定表（ホリバ イオンメーター）」と同じ基準です。平均2.5以上で良好、1.8以上で普通、それ未満はやや汚れの傾向。</p>
+<p><b>注意</b>：BOD・COD・大腸菌など、イオンメーターで測れない汚れは反映されません。飲用の可否はこの判定だけで決めず、公的な水質検査で確かめてください。カルシウム硬度にはマグネシウム分が含まれません。</p>
+</div></footer>
+
+<script>{
+const $=id=>document.getElementById(id);
+const esc=s=>String(s).replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
+const L=['要注意','やや注意','普通','良好'];
+const items=[
+ {id:'ph',name:'pH',unit:'',note:'良好 6.5〜8.5／普通 5.8〜8.6（水道水基準）／それ以外は要注意',judge:v=>v>=6.5&&v<=8.5?3:v>=5.8&&v<=8.6?2:0},
+ {id:'ec',name:'電気伝導率（EC）',unit:'ec',note:'良好 0.2以下／普通 0.4以下／やや注意 1.0以下／要注意 1.0超（mS/cm）',judge:v=>v<=0.2?3:v<=0.4?2:v<=1?1:0},
+ {id:'no3',name:'硝酸イオン（NO₃⁻）',unit:'mg/L',note:'良好 10以下／普通 20以下／やや注意 44未満／要注意 44以上',judge:v=>v<=10?3:v<=20?2:v<44?1:0},
+ {id:'orp',name:'酸化還元電位（ORP）',unit:'mV',note:'良好 300以上／普通 100以上／やや注意 0以上／マイナスは要注意（酸素不足）',judge:v=>v>=300?3:v>=100?2:v>=0?1:0},
+ {id:'ca',name:'カルシウムイオン（Ca²⁺）',unit:'mg/L',note:'汚れの指標ではないので点数なし。硬度に換算します'},
+ {id:'na',name:'ナトリウムイオン（Na⁺）',unit:'mg/L',note:'良好 20以下／普通 50以下／やや注意 200以下／要注意 200超（水道水基準 200）',judge:v=>v<=20?3:v<=50?2:v<=200?1:0},
+ {id:'k',name:'カリウムイオン（K⁺）',unit:'mg/L',note:'良好 3以下／普通 10以下／やや注意 20以下／要注意 20超（肥料・排水の目安）',judge:v=>v<=3?3:v<=10?2:v<=20?1:0}
+];
+const sample={ph:'7.3',ec:'180',ecu:'us',no3:'12',orp:'320',ca:'14',na:'9',k:'2',place:'自宅の蛇口（例）'};
+const today=()=>{const d=new Date();return d.getFullYear()+'-'+String(d.getMonth()+1).padStart(2,'0')+'-'+String(d.getDate()).padStart(2,'0')};
+const load=(k,d)=>{try{return JSON.parse(localStorage.getItem(k))??d}catch(e){return d}};
+const keep=(k,v)=>{try{localStorage.setItem(k,JSON.stringify(v))}catch(e){}};
+let store=load('waterq',{});let log=load('waterq_log',[]);if(!Array.isArray(log))log=[];
+
+$('form').innerHTML=items.map(it=>`<div class="cell"><label class="nm" for="i_${it.id}">${it.name}</label><div class="nt">${it.note}</div><div class="in"><input type="number" inputmode="decimal" step="any" id="i_${it.id}">${it.unit==='ec'?'<select id="ecu" aria-label="ECの単位"><option value="ppm">ppm（TDS）</option><option value="ms">mS/cm</option><option value="us">µS/cm</option></select>':`<span class="u">${it.unit||'—'}</span>`}</div></div>`).join('');
+const fill=()=>{for(const it of items)$('i_'+it.id).value=store[it.id]??'';$('ecu').value=store.ecu||'ppm';$('m_place').value=store.place||'';$('m_date').value=store.date||today()};
+fill();
+const tag=(t,c)=>`<span class="tag ${c>=0?'c'+c:'g'}">${esc(t)}</span>`;
+let cur=null;
+
+function update(){
+ const vals={},rows=[],bad=[];
+ for(const it of items){
+  const raw=$('i_'+it.id).value.trim();store[it.id]=raw;
+  let v=raw===''?null:Number(raw);if(v!==null&&!isFinite(v))v=null;
+  if(it.id==='ec'&&v!==null)v=$('ecu').value==='us'?v/1000:$('ecu').value==='ppm'?v/500:v;
+  vals[it.id]=v;
+  if(v!==null&&it.judge){const s=it.judge(v);rows.push({it,v,s});if(s===0)bad.push(it.name.replace(/（.*/,''))}
+ }
+ store.ecu=$('ecu').value;store.place=$('m_place').value;store.date=$('m_date').value;keep('waterq',store);
+ const scores=rows.map(r=>r.s);
+ const avg=scores.length?scores.reduce((a,b)=>a+b,0)/scores.length:null;
+ let lv=-1,verdict='',title='測定値を入れると、ここに結論が出ます',sum='下の入力票に、測った項目だけ入力してください。入力した数値はこのブラウザに残ります。';
+ if(avg!==null){
+  const n=scores.length;
+  if(bad.length){lv=0;verdict='要注意';title=`要注意：${bad.join('・')}が基準を外れています`;sum='測り直して同じ値なら、採水場所の周りに排水・肥料の流れ込みがないか確かめてください。'}
+  else if(avg>=2.5){lv=3;verdict='良好';title=`良好：測った${n}項目はどれも落ち着いた値で、きれいな水です`;sum='溶けている物質が少なく、汚れの兆しは見られません。'}
+  else if(avg>=1.8){lv=2;verdict='普通';title=`普通：一般的な川や水道水と同じくらいの水です`;sum='気になる項目があれば、日や時間を変えて測り比べてみましょう。'}
+  else{lv=1;verdict='やや汚れの傾向';title='やや汚れの傾向：高めの項目がいくつかあります';sum='生活排水や肥料などの影響を受けている可能性があります。'}
+ }
+ const place=$('m_place').value.trim(),date=$('m_date').value;
+ $('where').textContent=(date||place)?`${date?date.replace(/-/g,'/'):''}${date&&place?'　':''}${place}の測定結果`:'ホリバ LAQUAtwin（イオンメーター）の測定値による水質判定';
+ $('title').textContent=title;$('sum').textContent=sum;
+ $('k1').textContent=avg===null?'—':avg.toFixed(1)+' 点';
+ $('k2').textContent=scores.length+'項目';$('k3').textContent=bad.length+'件';
+ // バー
+ $('bars').innerHTML=rows.length?rows.map(({it,v,s})=>`<div class="bar"><div class="lab"><span>${it.name}</span><b>${L[s]}　${s}点</b></div><div class="track"><i style="left:33.3%"></i><i style="left:66.6%"></i><div class="fill c${s}" style="width:${Math.max(s/3*100,2)}%"></div></div></div>`).join(''):'<p class="empty">まだ判定した項目がありません。</p>';
+ $('h_bars').textContent=rows.length?`項目別の点数：${[...rows].sort((a,b)=>a.s-b.s)[0].it.name.replace(/（.*/,'')}がいちばん低い`:'項目別の点数';
+ // 判定表
+ $('tbl').innerHTML=items.map(it=>{const v=vals[it.id];if(v===null)return`<tr><td>${it.name}</td><td class="n">—</td><td></td><td>${it.note}</td></tr>`;
+  const shown=it.id==='ec'?v.toFixed(3)+' mS/cm'+($('ecu').value==='ppm'?`（${store.ec} ppm）`:''):(store[it.id]+(it.unit?' '+it.unit:''));
+  const s=it.judge?it.judge(v):-1;
+  return`<tr${s===0?' class="hl"':''}><td>${it.name}</td><td class="n">${esc(shown)}</td><td>${s<0?tag('点数なし',-1):tag(L[s],s)}</td><td>${it.note}</td></tr>`}).join('');
+ // 換算
+ const c=[];
+ if(vals.no3!==null){const x=vals.no3*14/62;c.push(['硝酸態窒素',x.toFixed(2)+' mg/L',x<=10?tag('水道水基準内',3):tag('水道水基準超え',0),'硝酸イオン × 14 ÷ 62。水道水基準は10 mg/L以下（亜硝酸態窒素との合計）'])}
+ if(vals.ca!==null){const h=vals.ca*2.497;c.push(['カルシウム硬度',h.toFixed(0)+' mg/L',tag(h<60?'軟水':h<120?'中程度の軟水':h<180?'硬水':'非常に硬い水',-1),'Ca × 2.5（CaCO₃換算）。軟水 60未満／中程度 120未満／硬水 180未満'])}
+ $('calc').innerHTML=c.length?c.map(r=>`<tr><td>${r[0]}</td><td class="n">${r[1]}</td><td>${r[2]}</td><td>${r[3]}</td></tr>`).join(''):'<tr><td colspan="4" class="empty">硝酸イオンかカルシウムイオンを入れると表示されます。</td></tr>';
+ // 次の一手
+ const q=[],g=id=>rows.find(r=>r.it.id===id);
+ if(!rows.length)q.push(['まず測る','pH・EC・硝酸イオンの3つを測ると、だいたいの傾向がつかめます。']);
+ if(g('no3')&&g('no3').s<=1)q.push(['硝酸イオンが高い','上流に畑・畜舎・浄化槽がないか確かめ、雨の後と晴れの日で測り比べてください。']);
+ if(g('ec')&&g('ec').s<=1)q.push(['ECが高い','溶けている物質が多い状態です。Na・Kも測ると、塩分由来か肥料・排水由来かを見分けやすくなります。']);
+ if(g('orp')&&g('orp').s<=1)q.push(['ORPが低い','水が淀んで酸素が足りない可能性があります。流れのある場所や、汲み置きしない水で測り直してください。']);
+ if(g('ph')&&g('ph').s===0)q.push(['pHが基準外','センサーの校正（pH7・pH4の標準液）をしてから測り直してください。']);
+ if(g('k')&&g('k').s<=1)q.push(['カリウムが高い','肥料や生活排水の影響を受けやすい項目です。硝酸イオンと合わせて見てください。']);
+ if(g('na')&&g('na').s<=1)q.push(['ナトリウムが高い','海水の混入、融雪剤、排水の影響が考えられます。']);
+ if(rows.length&&rows.length<4)q.push(['項目を増やす',`今回は${rows.length}項目だけの判定です。ほかの項目も測ると判定の確かさが上がります。`]);
+ if(rows.length&&!q.length)q.push(['定期的に測る','同じ場所・同じ時間帯で月に1回ほど測り、「記録に残す」で変化を追いましょう。']);
+ $('next').innerHTML=q.map(([a,b])=>`<li><b>${esc(a)}</b><br>${esc(b)}</li>`).join('');
+ cur={date,place,verdict,avg,lv,ph:vals.ph,ec:vals.ec,no3:vals.no3,orp:vals.orp,ca:vals.ca,na:vals.na,k:vals.k};
+}
+
+const fmt=(v,d)=>v===null||v===undefined||v===''?'':Number(v).toFixed(d);
+let db=null,user=null,me=null,admin=false,shared=null,names={};
+const rowsNow=()=>shared??log;
+async function drawLog(){
+ const L2=rowsNow();
+ if(db&&user){const ids=[...new Set(L2.map(r=>r.by).filter(Boolean))];if(ids.length){try{const ps=await user.profiles(ids);for(const id of ids)names[id]=ps?.[id]?.name||''}catch(e){}}}
+ $('log').innerHTML=L2.length?L2.map((r,i)=>{const mine=!db||r.by===me||admin;
+  return`<tr><td style="white-space:nowrap">${esc((r.date||'').replace(/-/g,'/'))}</td><td>${esc(r.place||'')}</td><td>${db?esc(r.by===me?'自分':(names[r.by]||'だれか')):'このブラウザ'}</td><td>${r.lv>=0?tag(r.verdict,r.lv):''}</td><td class="n">${fmt(r.avg,1)}</td><td class="n">${fmt(r.ph,1)}</td><td class="n">${fmt(r.ec,3)}</td><td class="n">${fmt(r.no3,1)}</td><td class="n">${fmt(r.orp,0)}</td><td><button class="sm" type="button" data-open="${i}">入力票に出す</button></td><td>${mine?`<button class="sm" type="button" data-del="${i}">削除</button>`:''}</td></tr>`}).join(''):'<tr><td colspan="11" class="empty">まだ記録はありません。</td></tr>';
+ $('move').hidden=!(db&&log.length);
+}
+const say=t=>{$('msg').textContent=t;clearTimeout(say.t);say.t=setTimeout(()=>$('msg').textContent='',3500)};
+const toDoc=r=>{const o={};for(const k of['date','place','verdict','lv','avg','ph','ec','no3','orp','ca','na','k'])o[k]=r[k]??null;return o};
+$('form').addEventListener('input',update);$('form').addEventListener('change',update);
+$('m_place').addEventListener('input',update);$('m_date').addEventListener('change',update);
+$('sample').addEventListener('click',()=>{store={...sample,date:$('m_date').value||today()};fill();update()});
+$('clear').addEventListener('click',()=>{store={ecu:$('ecu').value,date:today()};fill();update()});
+let busy=false;
+$('save').addEventListener('click',async()=>{if(!cur||cur.avg===null){say('先に測定値を入力してください。');return}
+ if(busy)return;
+ if(db){busy=true;try{await db.collection('records').add({...toDoc(cur),by:me,at:Date.now()});say('共有の記録に残しました。ほかの端末・ほかの人にも表示されます。')}catch(e){say(e?.code==='quota_exceeded'?'記録がいっぱいです。古い記録を削除してください。':e?.code==='invalid_argument'?'この共有設定では記録を書き込めません（閲覧のみの権限です）。':'保存できませんでした。もう一度押してください。')}busy=false;return}
+ log.unshift({...cur,at:Date.now()});keep('waterq_log',log);drawLog();say('このブラウザに記録しました（共有にはつながっていません）。')});
+$('log').addEventListener('click',async e=>{const o=e.target.closest('[data-open]');const d=e.target.closest('[data-del]');const L2=rowsNow();
+ if(o){const r=L2[+o.dataset.open];if(!r)return;store={date:r.date||'',place:r.place||'',ecu:'ms'};for(const it of items)store[it.id]=r[it.id]===null||r[it.id]===undefined?'':String(r[it.id]);fill();update();window.scrollTo({top:0,behavior:'smooth'});return}
+ if(d){const r=L2[+d.dataset.del];if(!r)return;
+  if(db&&r._id){try{await db.collection('records').doc(r._id).delete()}catch(err){say('削除できませんでした。')}}
+  else{log.splice(+d.dataset.del,1);keep('waterq_log',log);drawLog()}}});
+$('move').addEventListener('click',async()=>{if(!db||busy)return;busy=true;let n=0;
+ try{for(const r of [...log].reverse()){await db.collection('records').add({...toDoc(r),by:me,at:r.at||Date.now()});n++}log=[];keep('waterq_log',log);say(n+'件を共有の記録に移しました。')}catch(e){say('移せなかった記録があります。')}busy=false;drawLog()});
+$('copy').addEventListener('click',async()=>{const h='測定日\t場所\t総合判定\t平均点\tpH\tEC(mS/cm)\tNO3(mg/L)\tORP(mV)\tCa(mg/L)\tNa(mg/L)\tK(mg/L)';const t=[h,...rowsNow().map(r=>[r.date,r.place,r.verdict,fmt(r.avg,1),fmt(r.ph,1),fmt(r.ec,3),fmt(r.no3,1),fmt(r.orp,0),fmt(r.ca,1),fmt(r.na,1),fmt(r.k,1)].join('\t'))].join('\n');try{await navigator.clipboard.writeText(t);say('コピーしました。表計算に貼り付けできます。')}catch(e){say('コピーできませんでした。')}});
+(async()=>{
+ const st=$('dbstate');
+ try{db=await window.claude?.use?.('db')??null}catch(e){db=null}
+ if(!db){st.textContent='記録はこのブラウザだけに保存します。';return}
+ try{user=await window.claude.use('user');me=user?await user.id():null;admin=user?!!(await user.canEdit()):false}catch(e){}
+ const timer=setTimeout(()=>{st.textContent='共有の記録をまだ読み込めていません。通信状態を確かめてください。'},10000);
+ db.collection('records').orderBy('at','desc').limit(500).onSnapshot(snap=>{
+  if(!snap.metadata.fromCache){clearTimeout(timer);st.textContent='共有の記録：このページを開ける人全員に、同じ記録が表示されます。'}
+  shared=snap.docs.map(d=>({...d.data(),_id:d.id}));drawLog()},
+  err=>{clearTimeout(timer);st.textContent='共有の記録を読み込めませんでした。このブラウザの記録を表示しています。';db=null;shared=null;drawLog()});
+})();
+update();drawLog();
+}</script>
+</body></html>
