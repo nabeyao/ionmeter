@@ -27,6 +27,7 @@ h2{font-size:22px;line-height:1.3;margin:0 0 6px;text-wrap:balance}
 .kpi span{font-size:14px;opacity:.9}
 .alt{background:var(--panel)}
 /* 入力票 */
+.sync{font-size:14px;color:var(--sub);margin:14px 0 0}.sync a{color:var(--main);font-weight:700}
 .meta{display:grid;grid-template-columns:repeat(auto-fit,minmax(200px,1fr));gap:12px;margin-bottom:16px}
 label.f{display:block;font-size:13px;color:var(--sub);font-weight:700}
 .form{display:grid;grid-template-columns:repeat(auto-fit,minmax(230px,1fr));gap:14px}
@@ -88,8 +89,10 @@ pre,.scroll{overflow-x:auto}
 <div class="meta">
 <div><label class="f" for="m_date">測定日</label><input type="date" id="m_date"></div>
 <div><label class="f" for="m_place">採水場所</label><input type="text" id="m_place" placeholder="例：自宅の蛇口、〇〇川の橋の下"></div>
+<div><label class="f" for="m_temp">水温（℃）</label><input type="number" inputmode="decimal" step="any" id="m_temp" placeholder="例：15.2"></div>
 </div>
 <div class="form" id="form"></div>
+<p class="sync">ここに入れた数値は「<a href="input.html">測定値の入力</a>」にも自動で入ります。地点として残すときは、測定値の入力で「この地点を追加」を押してください。</p>
 <div class="btns">
 <button class="main" type="button" id="save">この結果を記録に残す</button>
 <button type="button" id="sample">例の数値を入れる</button>
@@ -152,7 +155,7 @@ const keep=(k,v)=>{try{localStorage.setItem(k,JSON.stringify(v))}catch(e){}};
 let store=load('waterq',{});let log=load('waterq_log',[]);if(!Array.isArray(log))log=[];
 
 $('form').innerHTML=items.map(it=>`<div class="cell"><label class="nm" for="i_${it.id}">${it.name}</label><div class="nt">${it.note}</div><div class="in"><input type="number" inputmode="decimal" step="any" id="i_${it.id}">${it.unit==='ec'?'<select id="ecu" aria-label="ECの単位"><option value="ppm">ppm（TDS）</option><option value="ms">mS/cm</option><option value="us">µS/cm</option></select>':`<span class="u">${it.unit||'—'}</span>`}</div></div>`).join('');
-const fill=()=>{for(const it of items)$('i_'+it.id).value=store[it.id]??'';$('ecu').value=store.ecu||'ppm';$('m_place').value=store.place||'';$('m_date').value=store.date||today()};
+const fill=()=>{for(const it of items)$('i_'+it.id).value=store[it.id]??'';$('ecu').value=store.ecu||'ppm';$('m_place').value=store.place||'';$('m_temp').value=store.temp??'';$('m_date').value=store.date||today()};
 fill();
 const tag=(t,c)=>`<span class="tag ${c>=0?'c'+c:'g'}">${esc(t)}</span>`;
 let cur=null;
@@ -166,7 +169,7 @@ function update(){
   vals[it.id]=v;
   if(v!==null&&it.judge){const s=it.judge(v);rows.push({it,v,s});if(s===0)bad.push(it.name.replace(/（.*/,''))}
  }
- store.ecu=$('ecu').value;store.place=$('m_place').value;store.date=$('m_date').value;keep('waterq',store);
+ store.ecu=$('ecu').value;store.place=$('m_place').value;store.temp=$('m_temp').value;store.date=$('m_date').value;keep('waterq',store);
  const scores=rows.map(r=>r.s);
  const avg=scores.length?scores.reduce((a,b)=>a+b,0)/scores.length:null;
  let lv=-1,verdict='',title='測定値を入れると、ここに結論が出ます',sum='下の入力票に、測った項目だけ入力してください。入力した数値はこのブラウザに残ります。';
@@ -207,7 +210,7 @@ function update(){
  if(rows.length&&rows.length<4)q.push(['項目を増やす',`今回は${rows.length}項目だけの判定です。ほかの項目も測ると判定の確かさが上がります。`]);
  if(rows.length&&!q.length)q.push(['定期的に測る','同じ場所・同じ時間帯で月に1回ほど測り、「記録に残す」で変化を追いましょう。']);
  $('next').innerHTML=q.map(([a,b])=>`<li><b>${esc(a)}</b><br>${esc(b)}</li>`).join('');
- cur={date,place,verdict,avg,lv,ph:vals.ph,ec:vals.ec,no3:vals.no3,orp:vals.orp,ca:vals.ca,na:vals.na,k:vals.k};
+ const tr=$('m_temp').value.trim();cur={date,place,temp:tr===''||!isFinite(+tr)?null:+tr,verdict,avg,lv,ph:vals.ph,ec:vals.ec,no3:vals.no3,orp:vals.orp,ca:vals.ca,na:vals.na,k:vals.k};
 }
 
 const fmt=(v,d)=>v===null||v===undefined||v===''?'':Number(v).toFixed(d);
@@ -221,18 +224,21 @@ async function drawLog(){
  $('move').hidden=!(db&&log.length);
 }
 const say=t=>{$('msg').textContent=t;clearTimeout(say.t);say.t=setTimeout(()=>$('msg').textContent='',3500)};
-const toDoc=r=>{const o={};for(const k of['date','place','verdict','lv','avg','ph','ec','no3','orp','ca','na','k'])o[k]=r[k]??null;return o};
-$('form').addEventListener('input',update);$('form').addEventListener('change',update);
-$('m_place').addEventListener('input',update);$('m_date').addEventListener('change',update);
-$('sample').addEventListener('click',()=>{store={...sample,date:$('m_date').value||today()};fill();update()});
-$('clear').addEventListener('click',()=>{store={ecu:$('ecu').value,date:today()};fill();update()});
+const toDoc=r=>{const o={};for(const k of['date','place','temp','verdict','lv','avg','ph','ec','no3','orp','ca','na','k'])o[k]=r[k]??null;return o};
+// 入れた数値を「測定値の入力」ページの入力欄へ送る（同じサイトのこのブラウザの中だけ）
+const syncInput=()=>{const d={from:'tool',date:$('m_date').value,place:$('m_place').value,temp:$('m_temp').value,ecu:$('ecu').value,tdsf:'0.5'};for(const it of items)d[it.id]=$('i_'+it.id).value;keep('waterq_input_draft',d)};
+const edited=()=>{update();syncInput()};
+$('form').addEventListener('input',edited);$('form').addEventListener('change',edited);
+$('m_place').addEventListener('input',edited);$('m_date').addEventListener('change',edited);$('m_temp').addEventListener('input',edited);
+$('sample').addEventListener('click',()=>{store={...sample,date:$('m_date').value||today()};fill();edited()});
+$('clear').addEventListener('click',()=>{store={ecu:$('ecu').value,date:today()};fill();edited()});
 let busy=false;
 $('save').addEventListener('click',async()=>{if(!cur||cur.avg===null){say('先に測定値を入力してください。');return}
  if(busy)return;
  if(db){busy=true;try{await db.collection('records').add({...toDoc(cur),by:me,at:Date.now()});say('共有の記録に残しました。ほかの端末・ほかの人にも表示されます。')}catch(e){say(e?.code==='quota_exceeded'?'記録がいっぱいです。古い記録を削除してください。':e?.code==='invalid_argument'?'この共有設定では記録を書き込めません（閲覧のみの権限です）。':'保存できませんでした。もう一度押してください。')}busy=false;return}
  log.unshift({...cur,at:Date.now()});keep('waterq_log',log);drawLog();say('このブラウザに記録しました（共有にはつながっていません）。')});
 $('log').addEventListener('click',async e=>{const o=e.target.closest('[data-open]');const d=e.target.closest('[data-del]');const L2=rowsNow();
- if(o){const r=L2[+o.dataset.open];if(!r)return;store={date:r.date||'',place:r.place||'',ecu:'ms'};for(const it of items)store[it.id]=r[it.id]===null||r[it.id]===undefined?'':String(r[it.id]);fill();update();window.scrollTo({top:0,behavior:'smooth'});return}
+ if(o){const r=L2[+o.dataset.open];if(!r)return;store={date:r.date||'',place:r.place||'',temp:r.temp===null||r.temp===undefined?'':String(r.temp),ecu:'ms'};for(const it of items)store[it.id]=r[it.id]===null||r[it.id]===undefined?'':String(r[it.id]);fill();edited();window.scrollTo({top:0,behavior:'smooth'});return}
  if(d){const r=L2[+d.dataset.del];if(!r)return;
   if(db&&r._id){try{await db.collection('records').doc(r._id).delete()}catch(err){say('削除できませんでした。')}}
   else{log.splice(+d.dataset.del,1);keep('waterq_log',log);drawLog()}}});

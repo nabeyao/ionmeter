@@ -147,6 +147,7 @@ $('form').innerHTML=items.map(it=>`<div class="meter" style="--c:${it.c}"><div c
 let draft=load('waterq_input_draft',{});
 const fillForm=o=>{$('m_date').value=o.date||today();$('m_place').value=o.place||'';$('m_temp').value=o.temp===null||o.temp===undefined?'':o.temp;$('ecu').value=o.ecu||'ppm';$('tdsf').value=o.tdsf||'0.5';$('tdsw').hidden=$('ecu').value!=='ppm';for(const it of items){const v=o[it.id];$('i_'+it.id).value=v===null||v===undefined?'':v}};
 fillForm(draft);
+if(draft.from==='tool')$('msg').textContent='「1地点の判定」で入れた数値を反映しました。';
 
 const tdsF=()=>{const f=Number($('tdsf').value);return f>=0.2&&f<=1.5?f:0.5};
 const toMs=v=>{const u=$('ecu').value;return u==='us'?+(v/1000).toFixed(4):u==='ppm'?+(v/tdsF()/1000).toFixed(4):v};
@@ -161,6 +162,8 @@ function live(){const o=readForm();for(const it of items){const v=o[it.id],el=$(
   const s=it.judge(v),cv=`var(--${['warn','cau','mid','ok'][s]})`;el.textContent=L[s]+(it.id==='ec'&&$('ecu').value!=='ms'?`（${v} mS/cm）`:'');el.style.color=cv;el.style.setProperty('--lc',cv)}
  $('tdsw').hidden=$('ecu').value!=='ppm';draft={...o,ecu:$('ecu').value,tdsf:$('tdsf').value};for(const it of items)draft[it.id]=$('i_'+it.id).value;keep('waterq_input_draft',draft)}
 $('form').addEventListener('click',e=>{const b=e.target.closest('[data-lo]');if(!b)return;$('i_'+b.dataset.lo).value='0';live()});
+// 「1地点の判定」で数値が入ると、開いているこのページにもすぐ反映する（修正中は反映しない）
+window.addEventListener('storage',e=>{if(e.key!=='waterq_input_draft'||editId)return;let d;try{d=JSON.parse(e.newValue)}catch(x){return}if(!d||d.from!=='tool')return;fillForm(d);live();$('msg').textContent='「1地点の判定」で入れた数値を反映しました。'});
 $('f').addEventListener('input',live);$('f').addEventListener('change',live);live();
 
 let db=null,rows=[],local=load('waterq_input_local',[]),editId=null,busy=false;

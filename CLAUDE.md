@@ -9,6 +9,7 @@
 - output/     run.py の出力（result.md と report.json）
 - template/   レポートページのひな形（report.html）。`{{名前}}` に build_site.py が値を入れる
 - site/       そのまま公開するページ。input.html（測定値の入力）、tool.html（1地点をその場で判定）
+  - tool.html に入れた数値（水温も）は、ブラウザの保存領域（waterq_input_draft）を通して input.html の入力欄に自動で入る
 - run.py      実行：`python run.py`
 - build_site.py  Webページを public/ に作る：`python build_site.py`
 
