@@ -22,7 +22,8 @@ header a{color:#fff}
 h2{font-size:22px;line-height:1.3;margin:0 0 6px;text-wrap:balance}
 .lead{color:var(--sub);margin:0 0 16px;font-size:15px}
 .alt{background:var(--panel)}
-.meta{display:grid;grid-template-columns:minmax(0,1fr) minmax(0,2fr);gap:12px;margin-bottom:14px}
+.meta{display:grid;grid-template-columns:minmax(0,1.1fr) minmax(0,2fr) minmax(0,.9fr);gap:12px;margin-bottom:14px}
+.tin{display:flex;align-items:center;gap:6px}.tin span{font-size:15px;color:var(--sub);white-space:nowrap}
 label.f{display:block;font-size:13px;color:var(--sub);font-weight:700;margin-bottom:2px}
 .form{display:grid;grid-template-columns:repeat(auto-fill,minmax(210px,1fr));gap:14px}
 .meter{--c:#888;background:light-dark(#ffffff,#16262f);border:1px solid var(--line);border-radius:22px 22px 12px 12px;overflow:hidden;box-shadow:0 2px 0 light-dark(#d5dde2,#071116)}
@@ -90,6 +91,7 @@ footer{font-size:13px;color:var(--sub)}
 <div class="meta">
 <div><label class="f" for="m_date">測定日</label><input type="date" id="m_date" required></div>
 <div><label class="f" for="m_place">採水場所</label><input type="text" id="m_place" required placeholder="例：川の上流（橋の下）" maxlength="60"></div>
+<div><label class="f" for="m_temp">水温</label><div class="tin"><input type="number" inputmode="decimal" step="any" id="m_temp" placeholder="例：15.2"><span>℃</span></div></div>
 </div>
 <div class="form" id="form"></div>
 <div class="btns">
@@ -104,7 +106,7 @@ footer{font-size:13px;color:var(--sub)}
 <section class="band alt"><div class="wrap">
 <h2 id="h_list">入力した地点</h2>
 <p class="lead">赤字は要注意、黄字はやや注意の値。「直す」で入力票に戻して修正できます。</p>
-<div class="scroll"><table><thead><tr><th>測定日</th><th>採水場所</th><th style="text-align:right"><span class="hsym" style="--c:#0b56b3">pH</span></th><th style="text-align:right"><span class="hsym" style="--c:#d81e4f">COND</span><br>mS/cm</th><th style="text-align:right"><span class="hsym" style="--c:#6fb53a">NO₃⁻</span><br>ppm</th><th style="text-align:right"><span class="hsym" style="--c:#8740b8">ORP</span><br>mV</th><th style="text-align:right"><span class="hsym" style="--c:#5b7690">Ca²⁺</span><br>ppm</th><th style="text-align:right"><span class="hsym" style="--c:#c99a00">Na⁺</span><br>ppm</th><th style="text-align:right"><span class="hsym" style="--c:#d0702a">K⁺</span><br>ppm</th><th>判定</th><th></th></tr></thead><tbody id="list"></tbody></table></div>
+<div class="scroll"><table><thead><tr><th>測定日</th><th>採水場所</th><th style="text-align:right">水温<br>℃</th><th style="text-align:right"><span class="hsym" style="--c:#0b56b3">pH</span></th><th style="text-align:right"><span class="hsym" style="--c:#d81e4f">COND</span><br>mS/cm</th><th style="text-align:right"><span class="hsym" style="--c:#6fb53a">NO₃⁻</span><br>ppm</th><th style="text-align:right"><span class="hsym" style="--c:#8740b8">ORP</span><br>mV</th><th style="text-align:right"><span class="hsym" style="--c:#5b7690">Ca²⁺</span><br>ppm</th><th style="text-align:right"><span class="hsym" style="--c:#c99a00">Na⁺</span><br>ppm</th><th style="text-align:right"><span class="hsym" style="--c:#d0702a">K⁺</span><br>ppm</th><th>判定</th><th></th></tr></thead><tbody id="list"></tbody></table></div>
 </div></section>
 
 <section class="band"><div class="wrap">
@@ -143,12 +145,12 @@ const keep=(k,v)=>{try{localStorage.setItem(k,JSON.stringify(v))}catch(e){}};
 
 $('form').innerHTML=items.map(it=>`<div class="meter" style="--c:${it.c}"><div class="cap"><span class="sym">${it.sym}</span><span class="model">${it.model}</span></div><div class="bd"><label class="nm" for="i_${it.id}">${it.name}</label><div class="lcd"><input type="number" inputmode="decimal" step="any" id="i_${it.id}" placeholder="- - -">${it.unit==='ec'?'<select id="ecu" aria-label="CONDの表示単位"><option value="ppm">ppm</option><option value="ms">mS/cm</option><option value="us">µS/cm</option></select>':`<span class="ut">${it.show}</span>`}</div>${it.unit==='ec'?'<label class="tf" id="tdsw">TDS係数 <input type="number" step="0.01" min="0.4" max="1" id="tdsf" value="0.5" aria-label="TDS係数"></label>':''}<div class="mrow"><span class="lamp" id="j_${it.id}"></span>${it.lo?`<button type="button" class="lo" data-lo="${it.id}" aria-label="${it.name}にLo（0）を入れる">Lo</button>`:''}</div></div></div>`).join('');
 let draft=load('waterq_input_draft',{});
-const fillForm=o=>{$('m_date').value=o.date||today();$('m_place').value=o.place||'';$('ecu').value=o.ecu||'ppm';$('tdsf').value=o.tdsf||'0.5';$('tdsw').hidden=$('ecu').value!=='ppm';for(const it of items){const v=o[it.id];$('i_'+it.id).value=v===null||v===undefined?'':v}};
+const fillForm=o=>{$('m_date').value=o.date||today();$('m_place').value=o.place||'';$('m_temp').value=o.temp===null||o.temp===undefined?'':o.temp;$('ecu').value=o.ecu||'ppm';$('tdsf').value=o.tdsf||'0.5';$('tdsw').hidden=$('ecu').value!=='ppm';for(const it of items){const v=o[it.id];$('i_'+it.id).value=v===null||v===undefined?'':v}};
 fillForm(draft);
 
 const tdsF=()=>{const f=Number($('tdsf').value);return f>=0.2&&f<=1.5?f:0.5};
 const toMs=v=>{const u=$('ecu').value;return u==='us'?+(v/1000).toFixed(4):u==='ppm'?+(v/tdsF()/1000).toFixed(4):v};
-function readForm(){const o={date:$('m_date').value,place:$('m_place').value.trim()};
+function readForm(){const tr=$('m_temp').value.trim(),tv=tr===''?null:Number(tr);const o={date:$('m_date').value,place:$('m_place').value.trim(),temp:tv!==null&&isFinite(tv)?tv:null};
  for(const it of items){const r=$('i_'+it.id).value.trim();let v=r===''?null:Number(r);if(v!==null&&!isFinite(v))v=null;if(it.id==='ec'&&v!==null)v=toMs(v);o[it.id]=v}return o}
 function judge(o){const sc=[];let bad=0;for(const it of items){if(!it.judge||o[it.id]===null||o[it.id]===undefined)continue;const s=it.judge(o[it.id]);sc.push(s);if(!s)bad++}
  if(!sc.length)return{lv:-1,t:'未測定'};const a=sc.reduce((x,y)=>x+y,0)/sc.length;
@@ -171,17 +173,17 @@ const sorted=()=>[...all()].sort((a,b)=>(a.date||'').localeCompare(b.date||'')||
 function render(){
  const R=sorted();
  $('h_list').textContent=R.length?`入力した地点：${R.length}件`:'入力した地点';
- $('list').innerHTML=R.length?R.map(r=>{const j=judge(r);return`<tr><td style="white-space:nowrap">${esc((r.date||'').replace(/-/g,'/'))}</td><td>${esc(r.place||'')}</td>${items.map(it=>{const v=r[it.id];if(v===null||v===undefined)return'<td class="n">—</td>';const s=it.judge?it.judge(v):3;return`<td class="n${s<=1?' v'+s:''}">${esc(fmt(v,it.d))}</td>`}).join('')}<td>${j.lv>=0?`<span class="tag c${j.lv}">${j.t}</span>`:''}</td><td style="white-space:nowrap"><button class="sm" type="button" data-edit="${esc(r._id)}">直す</button> <button class="sm" type="button" data-del="${esc(r._id)}">削除</button></td></tr>`}).join(''):'<tr><td colspan="11" class="empty">まだ地点がありません。上の入力票から追加してください。</td></tr>';
- const head='測定日,採水場所,'+items.map(i=>i.col).join(',');
+ $('list').innerHTML=R.length?R.map(r=>{const j=judge(r);return`<tr><td style="white-space:nowrap">${esc((r.date||'').replace(/-/g,'/'))}</td><td>${esc(r.place||'')}</td><td class="n">${r.temp===null||r.temp===undefined?'—':esc(Number(r.temp).toFixed(1))}</td>${items.map(it=>{const v=r[it.id];if(v===null||v===undefined)return'<td class="n">—</td>';const s=it.judge?it.judge(v):3;return`<td class="n${s<=1?' v'+s:''}">${esc(fmt(v,it.d))}</td>`}).join('')}<td>${j.lv>=0?`<span class="tag c${j.lv}">${j.t}</span>`:''}</td><td style="white-space:nowrap"><button class="sm" type="button" data-edit="${esc(r._id)}">直す</button> <button class="sm" type="button" data-del="${esc(r._id)}">削除</button></td></tr>`}).join(''):'<tr><td colspan="12" class="empty">まだ地点がありません。上の入力票から追加してください。</td></tr>';
+ const head='測定日,採水場所,水温(℃),'+items.map(i=>i.col).join(',');
  const q=s=>/[",\n]/.test(s)?'"'+s.replace(/"/g,'""')+'"':s;
- $('csv').value=[head,...R.map(r=>[r.date||'',q(r.place||''),...items.map(it=>r[it.id]===null||r[it.id]===undefined?'':String(r[it.id]))].join(','))].join('\n');
+ $('csv').value=[head,...R.map(r=>[r.date||'',q(r.place||''),r.temp===null||r.temp===undefined?'':String(r.temp),...items.map(it=>r[it.id]===null||r[it.id]===undefined?'':String(r[it.id]))].join(','))].join('\n');
 }
 function setEdit(id){editId=id;$('editing').hidden=!id;$('editing').textContent=id?'修正中：「この地点を追加」で上書きします':'';$('add').textContent=id?'修正を保存':'この地点を追加'}
 
 $('f').addEventListener('submit',async e=>{e.preventDefault();if(busy)return;
  const o=readForm();if(!o.place){say('採水場所を入れてください。');$('m_place').focus();return}
  if(!items.some(it=>o[it.id]!==null)){say('測定値を1つ以上入れてください。');return}
- const doc={date:o.date,place:o.place,at:Date.now()};for(const it of items)doc[it.id]=o[it.id];
+ const doc={date:o.date,place:o.place,temp:o.temp,at:Date.now()};for(const it of items)doc[it.id]=o[it.id];
  busy=true;$('add').disabled=true;
  try{
   if(db){if(editId){const old=rows.find(r=>r._id===editId);doc.at=old?.at||doc.at;await db.collection('points').doc(editId).set(doc)}else await db.collection('points').add(doc)}

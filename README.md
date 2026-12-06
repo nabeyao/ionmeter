@@ -15,5 +15,5 @@
 - `vercel.json` のとおり、ビルド時に run.py → build_site.py を実行し `public/` を公開
 - `middleware.js` がパスワードを聞く。パスワードは Vercel の環境変数 `SITE_PASSWORD` に設定する（リポジトリに書かない）
 
-`data/sokutei.csv` の地点名と数値は動作確認用の例です。
+`data/sokutei.csv` の地点名と数値は動作確認用の例です。列は 測定日,採水場所,水温(℃),pH,EC(mS/cm),NO3(mg/L),ORP(mV),Ca(mg/L),Na(mg/L),K(mg/L)。
 

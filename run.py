@@ -13,11 +13,12 @@ R = a["R"]
 
 L = ["# 水質判定 β版 判定結果\n", f"測定日：{a['period']}　地点数：{len(R)}\n", f"**結論**：{a['title']}\n"]
 L.append("## 1. 地点別の判定\n")
-L.append("| 採水場所 | " + " | ".join(n for _, n, *_ in J.ITEMS) + " | 平均点 | 総合判定 |")
-L.append("|---" * (len(J.ITEMS) + 3) + "|")
+L.append("| 採水場所 | 水温℃ | " + " | ".join(n for _, n, *_ in J.ITEMS) + " | 平均点 | 総合判定 |")
+L.append("|---" * (len(J.ITEMS) + 4) + "|")
 for r in R:
     cells = ["—" if r["res"][n] is None else f"{r['res'][n][0]:g}（{J.LABEL[r['res'][n][1]]}）" for _, n, *_ in J.ITEMS]
-    L.append(f"| {r['place']} | " + " | ".join(cells) + f" | {r['avg']:.1f} | {r['verdict']} |")
+    tp = "—" if r["temp"] is None else f"{r['temp']:.1f}"
+    L.append(f"| {r['place']} | {tp} | " + " | ".join(cells) + f" | {r['avg']:.1f} | {r['verdict']} |")
 L.append("\n## 2. 換算値\n")
 L.append("| 採水場所 | 硝酸態窒素 mg/L | カルシウム硬度 mg/L |\n|---|---|---|")
 for r in R:

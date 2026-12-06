@@ -37,7 +37,8 @@ for r in R:
     for _, name, unit, _, _ in ITEMS:
         x = r["res"][name]
         cells += '<td class="n">—</td>' if x is None else f'<td class="n v{x[1]}">{fmt(x[0], unit)}</td>'
-    body += (f'<tr{" class=hl" if r["lv"] == 0 else ""}><td>{e(r["place"])}</td>{cells}'
+    tp = "—" if r.get("temp") is None else f'{r["temp"]:.1f}'
+    body += (f'<tr{" class=hl" if r["lv"] == 0 else ""}><td>{e(r["place"])}</td><td class="n">{tp}</td>{cells}'
              f'<td class="n"><b>{r["avg"]:.1f}</b></td><td><span class="tag c{r["lv"]}">{e(r["verdict"])}</span></td></tr>')
 
 calc = ""

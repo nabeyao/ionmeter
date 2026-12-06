@@ -60,7 +60,8 @@ def judge(row):
     else:
         lv, verdict = 1, 'やや汚れの傾向'
     ca, no3 = num(row.get('Ca(mg/L)')), num(row.get('NO3(mg/L)'))
-    return dict(date=row.get('測定日', ''), place=row.get('採水場所', ''), res=res, avg=avg, lv=lv,
+    temp = num(row.get('水温(℃)'))  # 点数には入れない（記録と比較のため）
+    return dict(date=row.get('測定日', ''), place=row.get('採水場所', ''), temp=temp, res=res, avg=avg, lv=lv,
                 verdict=verdict, bad=bad, low=low, n=len(scores),
                 no3n=None if no3 is None else no3 * 14 / 62,
                 hard=None if ca is None else ca * 2.497)
